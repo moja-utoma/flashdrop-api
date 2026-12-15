@@ -1,6 +1,5 @@
 ﻿using Flashdrop.API.ExceptionHandling;
 using Flashdrop.Application.Common.Exceptions;
-using Flashdrop.Domain.Entities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -13,18 +12,6 @@ public class GlobalExceptionHandlerTests
     public GlobalExceptionHandlerTests()
     {
         _handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance);
-    }
-
-    [Fact]
-    public async Task NotFoundException_ReturnsStatus404()
-    {
-        var context = CreateHttpContext();
-        var exception = new NotFoundException(nameof(Sale), Guid.NewGuid());
-
-        var handled = await _handler.TryHandleAsync(context, exception, CancellationToken.None);
-
-        Assert.True(handled);
-        Assert.Equal(StatusCodes.Status404NotFound, context.Response.StatusCode);
     }
 
     [Fact]

@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
-using Flashdrop.Application.Common.Exceptions;
 using Flashdrop.Application.Sales.DTOs.Requests;
 using Flashdrop.Application.Sales.DTOs.Responses;
+using Flashdrop.Domain.Common;
+using Flashdrop.Domain.Errors;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Flashdrop.IntegrationTests.Sales;
 
@@ -67,30 +69,38 @@ public class SalesControllerTests : IClassFixture<SalesApiFactory>
     }
 
     [Fact]
-    public async Task GetById_ReturnsNotFound_WhenServiceReturnsNull()
+    public async Task GetById_ReturnsNotFoundProblem_WhenSaleIsMissing()
     {
         // Arrange
-        _salesService.Sale = null;
+        var id = Guid.NewGuid();
+        _salesService.ErrorToReturn = SaleErrors.NotFound(id);
 
         // Act
-        var response = await _client.GetAsync($"/api/sales/{Guid.NewGuid()}");
+        var response = await _client.GetAsync($"/api/sales/{id}");
 
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("Resource not found", problem!.Title);
+        Assert.Equal(_salesService.ErrorToReturn.Message, problem.Detail);
+        Assert.Equal($"/api/sales/{id}", problem.Instance);
+        Assert.Equal("Sale.NotFound", problem.Extensions["code"]?.ToString());
     }
 
-    [Fact]
-    public async Task GetById_ReturnsNotFound_WhenServiceThrowsNotFound()
+    [Theory]
+    [InlineData(ErrorType.NotFound, HttpStatusCode.NotFound)]
+    [InlineData(ErrorType.Validation, HttpStatusCode.BadRequest)]
+    [InlineData(ErrorType.Conflict, HttpStatusCode.Conflict)]
+    public async Task GetById_MapsErrorTypeToStatusCode(ErrorType errorType, HttpStatusCode expected)
     {
         // Arrange
-        _salesService.ExceptionToThrow = new NotFoundException("Sale", Guid.NewGuid());
+        _salesService.ErrorToReturn = new Error("Test.Error", "Test error.", errorType);
 
         // Act
         var response = await _client.GetAsync($"/api/sales/{Guid.NewGuid()}");
 
         // Assert
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        _salesService.ExceptionToThrow = null;
+        Assert.Equal(expected, response.StatusCode);
     }
     #endregion
 
@@ -168,17 +178,16 @@ public class SalesControllerTests : IClassFixture<SalesApiFactory>
     }
 
     [Fact]
-    public async Task Update_ReturnsNotFound_WhenServiceThrowsNotFound()
+    public async Task Update_ReturnsNotFound_WhenSaleIsMissing()
     {
         // Arrange
-        _salesService.ExceptionToThrow = new NotFoundException("Sale", Guid.NewGuid());
+        _salesService.ErrorToReturn = SaleErrors.NotFound(Guid.NewGuid());
 
         // Act
         var response = await _client.PutAsJsonAsync($"/api/sales/{Guid.NewGuid()}", ValidUpdateRequest());
 
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        _salesService.ExceptionToThrow = null;
     }
     #endregion
 
@@ -197,17 +206,16 @@ public class SalesControllerTests : IClassFixture<SalesApiFactory>
     }
 
     [Fact]
-    public async Task Delete_ReturnsNotFound_WhenServiceThrowsNotFound()
+    public async Task Delete_ReturnsNotFound_WhenSaleIsMissing()
     {
         // Arrange
-        _salesService.ExceptionToThrow = new NotFoundException("Sale", Guid.NewGuid());
+        _salesService.ErrorToReturn = SaleErrors.NotFound(Guid.NewGuid());
 
         // Act
         var response = await _client.DeleteAsync($"/api/sales/{Guid.NewGuid()}");
 
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        _salesService.ExceptionToThrow = null;
     }
     #endregion
 

@@ -1,9 +1,9 @@
 using AutoMapper;
-using Flashdrop.Application.Common.Exceptions;
 using Flashdrop.Application.Interfaces.Repositories;
 using Flashdrop.Application.Sales;
 using Flashdrop.Application.Sales.DTOs.Requests;
 using Flashdrop.Domain.Entities;
+using Flashdrop.Domain.Errors;
 using Microsoft.Extensions.Logging;
 using Moq;
 
@@ -80,23 +80,25 @@ public class SalesServiceTests
         var result = await _service.GetByIdAsync(sale.Id);
 
         // Assert
-        Assert.NotNull(result);
-        Assert.Equal(sale.Id, result.Id);
-        Assert.Equal(sale.AvailableStock, result.AvailableStock);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(sale.Id, result.Value.Id);
+        Assert.Equal(sale.AvailableStock, result.Value.AvailableStock);
     }
 
     [Fact]
-    public async Task GetByIdAsync_ReturnsNull_WhenMissing()
+    public async Task GetByIdAsync_ReturnsNotFound_WhenMissing()
     {
         // Arrange
-        _salesRepository.Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        var id = Guid.NewGuid();
+        _salesRepository.Setup(x => x.GetByIdAsync(id, It.IsAny<CancellationToken>()))
             .ReturnsAsync((Sale?)null);
 
         // Act
-        var result = await _service.GetByIdAsync(Guid.NewGuid());
+        var result = await _service.GetByIdAsync(id);
 
         // Assert
-        Assert.Null(result);
+        Assert.True(result.IsFailure);
+        Assert.Equal(SaleErrors.NotFound(id), result.Error);
     }
 
     [Fact]
@@ -183,13 +185,31 @@ public class SalesServiceTests
         _unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
         // Act
-        await _service.UpdateAsync(sale.Id, request);
+        var result = await _service.UpdateAsync(sale.Id, request);
 
         // Assert
+        Assert.True(result.IsSuccess);
         Assert.Equal(20, sale.TotalStock);
         Assert.Equal(9m, sale.PricePerUnit);
         Assert.Equal(request.RowVersion, sale.RowVersion);
         _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ReturnsNotFound_WhenMissing()
+    {
+        // Arrange
+        var id = Guid.NewGuid();
+        _salesRepository.Setup(x => x.GetByIdAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Sale?)null);
+
+        // Act
+        var result = await _service.UpdateAsync(id, new UpdateSaleRequest());
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(SaleErrors.NotFound(id), result.Error);
+        _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -232,22 +252,28 @@ public class SalesServiceTests
         _unitOfWork.Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
         // Act
-        await _service.DeleteAsync(sale.Id);
+        var result = await _service.DeleteAsync(sale.Id);
 
         // Assert
+        Assert.True(result.IsSuccess);
         _salesRepository.Verify(x => x.Delete(sale, It.IsAny<CancellationToken>()), Times.Once);
         _unitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public async Task DeleteAsync_ThrowsNotFound_WhenMissing()
+    public async Task DeleteAsync_ReturnsNotFound_WhenMissing()
     {
         // Arrange
-        _salesRepository.Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        var id = Guid.NewGuid();
+        _salesRepository.Setup(x => x.GetByIdAsync(id, It.IsAny<CancellationToken>()))
             .ReturnsAsync((Sale?)null);
 
-        // Act + Assert
-        await Assert.ThrowsAsync<NotFoundException>(() => _service.DeleteAsync(Guid.NewGuid()));
+        // Act
+        var result = await _service.DeleteAsync(id);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(SaleErrors.NotFound(id), result.Error);
         _salesRepository.Verify(x => x.Delete(It.IsAny<Sale>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

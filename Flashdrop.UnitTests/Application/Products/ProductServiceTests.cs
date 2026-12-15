@@ -1,9 +1,9 @@
 using AutoMapper;
-using Flashdrop.Application.Common.Exceptions;
 using Flashdrop.Application.Interfaces.Repositories;
 using Flashdrop.Application.Products;
 using Flashdrop.Application.Products.DTOs.Requests;
 using Flashdrop.Domain.Entities;
+using Flashdrop.Domain.Errors;
 using Microsoft.Extensions.Logging;
 using Moq;
 
@@ -116,15 +116,15 @@ public class ProductServiceTests
         var result = await _productService.GetByIdAsync(productId);
 
         // Assert
-        Assert.NotNull(result);
-        Assert.Equal(productId, result.Id);
-        Assert.Equal("Test Product", result.Name);
-        Assert.Equal(product.Description, result.Description);
-        Assert.Equal(product.BasePrice, result.BasePrice);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(productId, result.Value.Id);
+        Assert.Equal("Test Product", result.Value.Name);
+        Assert.Equal(product.Description, result.Value.Description);
+        Assert.Equal(product.BasePrice, result.Value.BasePrice);
     }
 
     [Fact]
-    public async Task GetByIdAsync_ShouldReturnNull_WhenProductDoesNotExist()
+    public async Task GetByIdAsync_ShouldReturnNotFound_WhenProductDoesNotExist()
     {
         // Arrange
         var productId = Guid.NewGuid();
@@ -137,7 +137,8 @@ public class ProductServiceTests
         var result = await _productService.GetByIdAsync(productId);
 
         // Assert
-        Assert.Null(result);
+        Assert.True(result.IsFailure);
+        Assert.Equal(ProductErrors.NotFound(productId), result.Error);
     }
 
     [Fact]
@@ -309,9 +310,10 @@ public class ProductServiceTests
             .ReturnsAsync(1);
 
         // Act
-        await _productService.UpdateAsync(productId, updateRequest);
+        var result = await _productService.UpdateAsync(productId, updateRequest);
 
         // Assert
+        Assert.True(result.IsSuccess);
         _mockProductRepository.Verify(
             x => x.GetByIdAsync(productId, It.IsAny<CancellationToken>()),
             Times.Once);
@@ -321,7 +323,7 @@ public class ProductServiceTests
     }
 
     [Fact]
-    public async Task UpdateAsync_ShouldThrowNotFoundException_WhenProductDoesNotExist()
+    public async Task UpdateAsync_ShouldReturnNotFound_WhenProductDoesNotExist()
     {
         // Arrange
         var productId = Guid.NewGuid();
@@ -333,15 +335,17 @@ public class ProductServiceTests
             Category = ProductCategory.Electronics
         };
 
-        // Mock GetByIdAsync to return null, which will trigger the extension method to throw
         _mockProductRepository
             .Setup(x => x.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
             .ReturnsAsync((Product?)null);
 
-        // Act & Assert
-        // When extension method doesn't find the product, it throws NotFoundException
-        await Assert.ThrowsAsync<NotFoundException>(
-            () => _productService.UpdateAsync(productId, updateRequest));
+        // Act
+        var result = await _productService.UpdateAsync(productId, updateRequest);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(ProductErrors.NotFound(productId), result.Error);
+        _mockUnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -404,9 +408,10 @@ public class ProductServiceTests
             .ReturnsAsync(1);
 
         // Act
-        await _productService.DeleteAsync(productId);
+        var result = await _productService.DeleteAsync(productId);
 
         // Assert
+        Assert.True(result.IsSuccess);
         _mockProductRepository.Verify(
             x => x.GetByIdAsync(productId, It.IsAny<CancellationToken>()),
             Times.Once);
@@ -419,19 +424,22 @@ public class ProductServiceTests
     }
 
     [Fact]
-    public async Task DeleteAsync_ShouldThrowNotFoundException_WhenProductDoesNotExist()
+    public async Task DeleteAsync_ShouldReturnNotFound_WhenProductDoesNotExist()
     {
         // Arrange
         var productId = Guid.NewGuid();
 
-        // Mock GetByIdAsync to return null, extension method will throw NotFoundException
         _mockProductRepository
             .Setup(x => x.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
             .ReturnsAsync((Product?)null);
 
-        // Act & Assert
-        await Assert.ThrowsAsync<NotFoundException>(
-            () => _productService.DeleteAsync(productId));
+        // Act
+        var result = await _productService.DeleteAsync(productId);
+
+        // Assert
+        Assert.True(result.IsFailure);
+        Assert.Equal(ProductErrors.NotFound(productId), result.Error);
+        _mockUnitOfWork.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
