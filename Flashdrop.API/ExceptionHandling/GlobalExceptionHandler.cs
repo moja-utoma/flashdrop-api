@@ -50,7 +50,6 @@ public class GlobalExceptionHandler : IExceptionHandler
 
     private static (int StatusCode, string Title) MapException(Exception exception) => exception switch
     {
-        NotFoundException => (StatusCodes.Status404NotFound, "Resource not found"),
         AppValidationException => (StatusCodes.Status400BadRequest, "Validation failed"),
         _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred")
     };

@@ -2,7 +2,7 @@
 
 A limited-inventory flash-sale platform, built as a learning project focused on **concurrency, thread safety, caching, and building APIs that survive real traffic contention**.
 
-Full project write-up (business case, domain model, architecture decisions): see [`/docs`](./docs) or the linked [FlashDrop Docs](#) repo.
+Full project write-up (business case, domain model, build order): see [`/docs`](./docs).
 
 ## Why this project exists
 
@@ -10,37 +10,44 @@ It's built specifically to force hard problems: many concurrent requests racing 
 
 ## Tech stack
 
-- .NET 8, ASP.NET Core Web API
-- SQL Server / EF Core
-- Redis (cache-aside)
-- RabbitMQ (outbox pattern, retries, DLQ)
+In use:
+
+- .NET 10, ASP.NET Core Web API
+- SQL Server / EF Core 9
+- AutoMapper, FluentValidation
+- Swagger UI
+- xUnit, Moq, WebApplicationFactory
+
+Planned:
+
+- Redis (cache-aside) and RabbitMQ (outbox pattern, retries, DLQ): connections are configured, but nothing uses them yet
 - JWT auth
 - Serilog
-- xUnit + WebApplicationFactory, NBomber/k6 for load testing
+- NBomber or k6 for load testing
 
 ## Getting started
 
 ```bash
-git clone https://github.com/yourname/flashdrop-api.git
+git clone https://github.com/moja-utoma/flashdrop-api.git
 cd flashdrop-api
 dotnet restore
-dotnet ef database update
-dotnet run
+dotnet tool install --global dotnet-ef --version "9.*"
+dotnet ef database update -p Flashdrop.Infrastructure -s Flashdrop.API
+dotnet run --project Flashdrop.API
 ```
 
-Swagger UI available at `/swagger` once running.
+Swagger UI is at http://localhost:5137/swagger once running. In Development, an empty database is filled with sample users, products and sales at startup.
 
 ### Prerequisites
-- .NET 8 SDK
-- SQL Server (local or Docker)
-- Redis (local or Docker)
-- RabbitMQ (local or Docker)
+- .NET 10 SDK
+- SQL Server. The default connection string in `Flashdrop.API/appsettings.Development.json` expects a local instance with Windows authentication.
+- Docker, for Redis and RabbitMQ (optional until the app uses them)
 
-A `docker-compose.yml` for local dependencies is provided at the repo root — `docker compose up -d` before running the app.
+`docker compose up -d` starts Redis and RabbitMQ. It does not include SQL Server.
 
 ## Project status
 
-Tracked on the [FlashDrop project board](#). Current milestone: **_(update as you go)_**.
+Products and sales CRUD is done. Next in the [build order](./docs/flashsale-project-spec.md#4-suggested-build-order): JWT auth and roles.
 
 ## Learning goals
 
@@ -58,7 +65,11 @@ Tracked on the [FlashDrop project board](#). Current milestone: **_(update as yo
 
 ## Architecture notes
 
-See [`/docs/domain-model.md`](./docs/domain-model.md) for the full entity design and [`/docs/architecture.md`](./docs/architecture.md) for decisions worth remembering (why optimistic vs pessimistic concurrency was chosen where, why the outbox pattern is used, etc.).
+Clean Architecture: `Flashdrop.Domain`, `Flashdrop.Application`, `Flashdrop.Infrastructure` and `Flashdrop.API`, with dependencies pointing towards Domain.
+
+- [Domain model](./docs/flashsale-domain-model.md): the full entity design, and why the concurrency token and the outbox are there
+- [Project spec](./docs/flashsale-project-spec.md): business rules, API surface and build order
+- [Commit message convention](./docs/commit-message-convention.md)
 
 ## Running tests
 
@@ -66,4 +77,4 @@ See [`/docs/domain-model.md`](./docs/domain-model.md) for the full entity design
 dotnet test
 ```
 
-Load tests live in `/loadtests` — see that folder's README for how to run them against a local instance.
+The tests need no database or Docker. Load tests come later, with the `/reserve` endpoint.

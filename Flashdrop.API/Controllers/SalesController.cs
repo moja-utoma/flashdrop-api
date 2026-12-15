@@ -1,4 +1,5 @@
-﻿using Flashdrop.Application.Sales;
+﻿using Flashdrop.API.Extensions;
+using Flashdrop.Application.Sales;
 using Flashdrop.Application.Sales.DTOs.Requests;
 using Microsoft.AspNetCore.Mvc;
 
@@ -29,12 +30,8 @@ public class SalesController(ISalesService salesService) : ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(Guid id, CancellationToken token)
     {
-        var sale = await _salesService.GetByIdAsync(id, token);
-        
-        if (sale is null)
-            return NotFound();
-        
-        return Ok(sale);
+        var result = await _salesService.GetByIdAsync(id, token);
+        return result.IsSuccess ? Ok(result.Value) : this.ProblemDetails(result.Error);
     }
 
     [HttpPost]
@@ -47,14 +44,14 @@ public class SalesController(ISalesService salesService) : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(Guid id, [FromBody] UpdateSaleRequest saleDto, CancellationToken token)
     {
-        await _salesService.UpdateAsync(id, saleDto, token);
-        return NoContent();
+        var result = await _salesService.UpdateAsync(id, saleDto, token);
+        return result.IsSuccess ? NoContent() : this.ProblemDetails(result.Error);
     }
 
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken token)
     {
-        await _salesService.DeleteAsync(id, token);
-        return NoContent();
+        var result = await _salesService.DeleteAsync(id, token);
+        return result.IsSuccess ? NoContent() : this.ProblemDetails(result.Error);
     }
 }

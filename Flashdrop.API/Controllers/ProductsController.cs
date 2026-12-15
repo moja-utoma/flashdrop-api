@@ -40,8 +40,8 @@ public class ProductsController
     [HttpGet("{id}")]
     public async Task<ActionResult<ProductDto>> GetProduct(Guid id, CancellationToken cancellationToken)
     {
-        var product = await _productService.GetByIdAsync(id, cancellationToken);
-        return this.ToActionResult(product);
+        var result = await _productService.GetByIdAsync(id, cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : this.ProblemDetails(result.Error);
     }
 
     /// <summary>
@@ -72,8 +72,8 @@ public class ProductsController
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateProduct(Guid id, [FromBody] UpdateProductRequest productDto, CancellationToken cancellationToken)
     {
-        await _productService.UpdateAsync(id, productDto, cancellationToken);
-        return NoContent();
+        var result = await _productService.UpdateAsync(id, productDto, cancellationToken);
+        return result.IsSuccess ? NoContent() : this.ProblemDetails(result.Error);
     }
 
     /// <summary>
@@ -87,7 +87,7 @@ public class ProductsController
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteProduct(Guid id, CancellationToken cancellationToken)
     {
-        await _productService.DeleteAsync(id, cancellationToken);
-        return NoContent();
+        var result = await _productService.DeleteAsync(id, cancellationToken);
+        return result.IsSuccess ? NoContent() : this.ProblemDetails(result.Error);
     }
 }

@@ -69,3 +69,6 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# Personal Claude Code instructions
+CLAUDE.local.md

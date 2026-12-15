@@ -1,10 +1,11 @@
 ﻿using AutoMapper;
 using AutoMapper.QueryableExtensions;
-using Flashdrop.Application.Common.Extensions;
 using Flashdrop.Application.Interfaces.Repositories;
 using Flashdrop.Application.Products.DTOs.Requests;
 using Flashdrop.Application.Products.DTOs.Response;
+using Flashdrop.Domain.Common;
 using Flashdrop.Domain.Entities;
+using Flashdrop.Domain.Errors;
 
 namespace Flashdrop.Application.Products;
 
@@ -27,13 +28,13 @@ public class ProductService
         return products;
     }
 
-    public async Task<ProductDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<Result<ProductDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var product = await _productRepository.GetByIdAsync(id, cancellationToken);
-        if (product == null)
-            return null;
+        if (product is null)
+            return Result.Failure<ProductDto>(ProductErrors.NotFound(id));
 
-        return _mapper.Map<ProductDto>(product);
+        return Result.Success(_mapper.Map<ProductDto>(product));
     }
 
     public async Task CreateAsync(CreateProductRequest productDto, CancellationToken cancellationToken = default)
@@ -47,17 +48,27 @@ public class ProductService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task UpdateAsync(Guid id, UpdateProductRequest productDto, CancellationToken cancellationToken = default)
+    public async Task<Result> UpdateAsync(Guid id, UpdateProductRequest productDto, CancellationToken cancellationToken = default)
     {
-        var product = await _productRepository.GetByIdOrThrowAsync(id, cancellationToken);
+        var product = await _productRepository.GetByIdAsync(id, cancellationToken);
+        if (product is null)
+            return Result.Failure(ProductErrors.NotFound(id));
+
         _mapper.Map(productDto, product);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<Result> DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var product = await _productRepository.GetByIdOrThrowAsync(id, cancellationToken);
+        var product = await _productRepository.GetByIdAsync(id, cancellationToken);
+        if (product is null)
+            return Result.Failure(ProductErrors.NotFound(id));
+
         _productRepository.Delete(product, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
     }
 }
